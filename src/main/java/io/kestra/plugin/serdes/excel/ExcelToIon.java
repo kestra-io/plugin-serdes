@@ -164,6 +164,7 @@ public class ExcelToIon extends Task implements RunnableTask<ExcelToIon.Output> 
 
                 var headers = new ArrayList<>();
                 final var firstColNum = 0;
+                var headerFirstColNum = 0;
                 var lastColNum = -1;
 
                 if (renderedHeader && rowIterator.hasNext()) {
@@ -175,6 +176,7 @@ public class ExcelToIon extends Task implements RunnableTask<ExcelToIon.Output> 
                     }
 
                     if (headerRow != null) {
+                        headerFirstColNum = headerRow.getFirstCellNum();
                         lastColNum = headerRow.getLastCellNum();
                         for (int i = firstColNum; i < lastColNum; i++) {
                             var cell = headerRow.getCell(i, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
@@ -209,7 +211,8 @@ public class ExcelToIon extends Task implements RunnableTask<ExcelToIon.Output> 
                 rowsCount.addAndGet(sheetRawData.size());
 
                 if (renderedHeader && !headers.isEmpty()) {
-                    var convertedSheet = getConvertedSheet(sheetRawData, headers);
+                    var startColNum = leftmostColumn(sheetRawData, headerFirstColNum);
+                    var convertedSheet = getConvertedSheet(sheetRawData, headers, startColNum);
                     uris.put(sheet.getSheetName(), runContext.storage().putFile(this.store(runContext, convertedSheet)));
                 } else {
                     uris.put(sheet.getSheetName(), runContext.storage().putFile(this.store(runContext, sheetRawData)));
@@ -223,12 +226,26 @@ public class ExcelToIon extends Task implements RunnableTask<ExcelToIon.Output> 
         }
     }
 
-    private List<Object> getConvertedSheet(ArrayList<Object> sheetRawData, ArrayList<Object> headers) {
+    // columns left of the header are kept only if at least one data row has a value there
+    private int leftmostColumn(List<Object> sheetRawData, int headerFirstColNum) {
+        var leftmost = headerFirstColNum;
+        for (Object rowObj : sheetRawData) {
+            List<?> row = (List<?>) rowObj;
+            for (int col = 0; col < Math.min(leftmost, row.size()); col++) {
+                if (row.get(col) != null) {
+                    leftmost = col;
+                }
+            }
+        }
+        return leftmost;
+    }
+
+    private List<Object> getConvertedSheet(ArrayList<Object> sheetRawData, ArrayList<Object> headers, int startColNum) {
         var convertedSheet = new ArrayList<>();
         for (Object rowObj : sheetRawData) {
             List<Object> list = (List<Object>) rowObj;
             Map<String, Object> rowMap = new LinkedHashMap<>();
-            for (int headerIndex = 0; headerIndex < headers.size(); headerIndex++) {
+            for (int headerIndex = startColNum; headerIndex < headers.size(); headerIndex++) {
                 String headerValue = String.valueOf(headers.get(headerIndex));
                 Object cellValue = (headerIndex < list.size() && list.get(headerIndex) != null) ? list.get(headerIndex) : null;
                 rowMap.put(headerValue, cellValue);
