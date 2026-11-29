@@ -37,6 +37,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
 import io.kestra.plugin.serdes.SerdesUtils;
 
@@ -428,6 +429,93 @@ public class ExcelToIonTest {
 
         String out = ionToText(storageInterface.get(TenantService.MAIN_TENANT, null, ionOutput.getUris().get("Sheet1")));
         assertThat(out, containsString("total:6"));
+    }
+
+    @Test
+    void emptyLeadingHeaderCellKeepsLeadingColumns() throws Exception {
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, "b", "c" },
+                { 1, 2, 3 }
+            }
+        );
+
+        assertThat(out, is("$ion_1_0 {Column0:1e0,b:2e0,c:3e0}"));
+    }
+
+    @Test
+    void fullyEmptyLeadingColumnIsOmitted() throws Exception {
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, "b", "c" },
+                { null, 2, 3 }
+            }
+        );
+
+        assertThat(out, is("$ion_1_0 {b:2e0,c:3e0}"));
+    }
+
+    @Test
+    void strayValueLeftOfHeaderKeepsColumnsFromThatValue() throws Exception {
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, null, "c" },
+                { null, null, 3 },
+                { null, 2, 4 }
+            }
+        );
+
+        assertThat(out, is("$ion_1_0 {Column1:null,c:3e0} {Column1:2e0,c:4e0}"));
+    }
+
+    @Test
+    void titleSkippedWithSkipRowsDoesNotAddLeadingColumns() throws Exception {
+        var out = convertWithHeader(
+            new Object[][] {
+                { "Sales report", null, null },
+                { null, "b", "c" },
+                { null, 2, 3 }
+            }, 1
+        );
+
+        assertThat(out, is("$ion_1_0 {b:2e0,c:3e0}"));
+    }
+
+    private String convertWithHeader(Object[][] rows) throws Exception {
+        return convertWithHeader(rows, 0);
+    }
+
+    private String convertWithHeader(Object[][] rows, int skipRows) throws Exception {
+        var sourceFile = File.createTempFile("%s_".formatted(this.getClass().getSimpleName().toLowerCase()), ".xlsx");
+        try (var workbook = new XSSFWorkbook()) {
+            var sheet = workbook.createSheet("Sheet1");
+            for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+                var row = sheet.createRow(rowIndex);
+                for (int col = 0; col < rows[rowIndex].length; col++) {
+                    if (rows[rowIndex][col] instanceof String text) {
+                        row.createCell(col).setCellValue(text);
+                    } else if (rows[rowIndex][col] instanceof Integer number) {
+                        row.createCell(col).setCellValue(number);
+                    }
+                }
+            }
+
+            try (var out = new FileOutputStream(sourceFile)) {
+                workbook.write(out);
+            }
+        }
+
+        var source = this.serdesUtils.resourceToStorageObject(sourceFile);
+
+        var reader = ExcelToIon.builder()
+            .id(IdUtils.create())
+            .type(ExcelToIon.class.getName())
+            .from(Property.ofValue(source.toString()))
+            .skipRows(skipRows)
+            .build();
+        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, ImmutableMap.of()));
+
+        return ionToText(storageInterface.get(TenantService.MAIN_TENANT, null, ionOutput.getUris().get("Sheet1")));
     }
 
     @Test
