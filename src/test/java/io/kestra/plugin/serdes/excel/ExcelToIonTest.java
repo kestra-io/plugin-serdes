@@ -37,6 +37,7 @@ import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.storages.StorageInterface;
 import io.kestra.core.tenant.TenantService;
+import io.kestra.core.utils.IdUtils;
 import io.kestra.core.utils.TestsUtils;
 import io.kestra.plugin.serdes.SerdesUtils;
 
@@ -432,60 +433,60 @@ public class ExcelToIonTest {
 
     @Test
     void emptyLeadingHeaderCellKeepsLeadingColumns() throws Exception {
-        var sourceFile = File.createTempFile(this.getClass().getSimpleName().toLowerCase() + "_", ".xlsx");
-        try (var workbook = new XSSFWorkbook()) {
-            var sheet = workbook.createSheet("Sheet1");
-            var headerRow = sheet.createRow(0);
-            headerRow.createCell(1).setCellValue("b");
-            headerRow.createCell(2).setCellValue("c");
-
-            var dataRow = sheet.createRow(1);
-            dataRow.createCell(0).setCellValue(1);
-            dataRow.createCell(1).setCellValue(2);
-            dataRow.createCell(2).setCellValue(3);
-
-            try (var out = new FileOutputStream(sourceFile)) {
-                workbook.write(out);
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, "b", "c" },
+                { 1, 2, 3 }
             }
-        }
+        );
 
-        var source = this.serdesUtils.resourceToStorageObject(sourceFile);
-
-        var reader = ExcelToIon.builder()
-            .id(ExcelToIonTest.class.getSimpleName())
-            .type(ExcelToIon.class.getName())
-            .from(Property.ofValue(source.toString()))
-            .header(Property.ofValue(true))
-            .build();
-        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, ImmutableMap.of()));
-
-        var out = ionToText(storageInterface.get(TenantService.MAIN_TENANT, null, ionOutput.getUris().get("Sheet1")));
         assertThat(out, is("$ion_1_0 {Column0:1e0,b:2e0,c:3e0}"));
     }
 
     @Test
     void fullyEmptyLeadingColumnIsOmitted() throws Exception {
-        var out = convertWithHeader(new Object[][] {
-            {null, "b", "c"},
-            {null, 2, 3}
-        });
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, "b", "c" },
+                { null, 2, 3 }
+            }
+        );
 
         assertThat(out, is("$ion_1_0 {b:2e0,c:3e0}"));
     }
 
     @Test
     void strayValueLeftOfHeaderKeepsColumnsFromThatValue() throws Exception {
-        var out = convertWithHeader(new Object[][] {
-            {null, null, "c"},
-            {null, null, 3},
-            {null, 2, 4}
-        });
+        var out = convertWithHeader(
+            new Object[][] {
+                { null, null, "c" },
+                { null, null, 3 },
+                { null, 2, 4 }
+            }
+        );
 
         assertThat(out, is("$ion_1_0 {Column1:null,c:3e0} {Column1:2e0,c:4e0}"));
     }
 
+    @Test
+    void titleSkippedWithSkipRowsDoesNotAddLeadingColumns() throws Exception {
+        var out = convertWithHeader(
+            new Object[][] {
+                { "Sales report", null, null },
+                { null, "b", "c" },
+                { null, 2, 3 }
+            }, 1
+        );
+
+        assertThat(out, is("$ion_1_0 {b:2e0,c:3e0}"));
+    }
+
     private String convertWithHeader(Object[][] rows) throws Exception {
-        var sourceFile = File.createTempFile(this.getClass().getSimpleName().toLowerCase() + "_", ".xlsx");
+        return convertWithHeader(rows, 0);
+    }
+
+    private String convertWithHeader(Object[][] rows, int skipRows) throws Exception {
+        var sourceFile = File.createTempFile("%s_".formatted(this.getClass().getSimpleName().toLowerCase()), ".xlsx");
         try (var workbook = new XSSFWorkbook()) {
             var sheet = workbook.createSheet("Sheet1");
             for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
@@ -507,10 +508,10 @@ public class ExcelToIonTest {
         var source = this.serdesUtils.resourceToStorageObject(sourceFile);
 
         var reader = ExcelToIon.builder()
-            .id(ExcelToIonTest.class.getSimpleName())
+            .id(IdUtils.create())
             .type(ExcelToIon.class.getName())
             .from(Property.ofValue(source.toString()))
-            .header(Property.ofValue(true))
+            .skipRows(skipRows)
             .build();
         var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, ImmutableMap.of()));
 
