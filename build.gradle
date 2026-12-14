@@ -39,7 +39,7 @@ tasks.withType(JavaCompile) {
     options.compilerArgs.add("-parameters")
 }
 
-ext.ionVersion = '1.12.2'
+ext.ionVersion = '1.12.3'
 
 dependencies {
     // Platform
