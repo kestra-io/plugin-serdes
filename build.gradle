@@ -109,7 +109,6 @@ dependencies {
         exclude group: "org.glassfish.jersey.containers"
         exclude group: "io.netty"
         exclude group: "com.jcraft", module: "jsch"
-        exclude group: "dnsjava", module: "dnsjava"
         exclude group: "org.apache.kerby"
         exclude group: "org.apache.curator"
         exclude group: "org.apache.zookeeper"
@@ -135,7 +134,6 @@ dependencies {
         exclude group: "org.bouncycastle"
         exclude group: "org.eclipse.jetty"
         exclude group: "io.netty"
-        exclude group: "dnsjava", module: "dnsjava"
     }
     // parquet-hadoop needs mapreduce FileInputFormat; YARN/HDFS/Netty/Guice stay out.
     implementation("org.apache.hadoop:hadoop-mapreduce-client-core:3.5.0") {
