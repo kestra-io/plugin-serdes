@@ -66,8 +66,8 @@ dependencies {
     compileOnly 'ch.qos.logback:logback-classic'
 
     // Protobuf
-    implementation "com.google.protobuf:protobuf-java:4.36.2"
-    implementation "com.google.protobuf:protobuf-java-util:4.36.2"
+    implementation "com.google.protobuf:protobuf-java:4.37.0"
+    implementation "com.google.protobuf:protobuf-java-util:4.37.0"
 
     implementation 'de.siegmar:fastcsv:4.4.1'
     implementation 'commons-io:commons-io' // for BOMInputStream
@@ -75,8 +75,8 @@ dependencies {
         exclude group: 'com.fasterxml.jackson.core'
     }
     implementation group: 'org.apache.parquet', name: 'parquet-avro', version: '1.18.2'
-    implementation group: 'org.apache.poi', name: 'poi', version: '6.0.0'
-    implementation group: 'org.apache.poi', name: 'poi-ooxml', version: '6.0.0'
+    implementation group: 'org.apache.poi', name: 'poi', version: '6.0.1'
+    implementation group: 'org.apache.poi', name: 'poi-ooxml', version: '6.0.1'
     implementation group: 'com.github.pjfanning', name: 'excel-streaming-reader', version: '5.3.0'
     // ION, provided at runtime by io.kestra:core, whose FileSerde is ION-based. Bundling a second copy
     // would let the child-first PluginClassLoader define its own com.amazon.ion.* classes, so values
@@ -125,8 +125,8 @@ dependencies {
 configurations.configureEach {
     exclude group: "org.apache.hadoop", module: "hadoop-client"
     // Jackson 2 is pinned by enforcedPlatform (a strict constraint conflicts), so it must be forced.
-    resolutionStrategy.force 'com.fasterxml.jackson.core:jackson-databind:2.23.0',
-        'com.fasterxml.jackson.core:jackson-core:2.23.0',
+    resolutionStrategy.force 'com.fasterxml.jackson.core:jackson-databind:2.23.1',
+        'com.fasterxml.jackson.core:jackson-core:2.23.1',
         'org.jsoup:jsoup:1.24.1'
     // SEC-0370: snappy-java comes via parquet-hadoop and hadoop-common, remove once the Kestra platform ships >= 1.1.10.9.
     resolutionStrategy.force 'org.xerial.snappy:snappy-java:1.1.10.12'
