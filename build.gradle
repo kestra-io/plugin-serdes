@@ -89,8 +89,7 @@ dependencies {
     implementation('com.fasterxml.jackson.dataformat:jackson-dataformat-ion') {
         exclude group: 'com.amazon.ion', module: 'ion-java'
     }
-    // hadoop-common is only needed for Configuration/Path/FileSystem used by the Parquet tasks.
-    // Transitive deps (HDFS, YARN, Jetty, Jersey, Curator, ZooKeeper, Kerberos, ...) are excluded to keep the JAR small.
+    // Only Configuration/Path/FileSystem are needed by the Parquet tasks, so server-side transitives are excluded.
     // SEC-2111: also drops jline (jline-remote-telnet CVE-2026-56740/56741), only used by the YARN CLI.
     implementation("org.apache.hadoop:hadoop-common:3.5.0") {
         exclude group: "org.apache.hadoop", module: "hadoop-hdfs"
@@ -124,11 +123,12 @@ dependencies {
         exclude group: "jakarta.servlet.jsp"
         exclude group: "jakarta.ws.rs"
         exclude group: "commons-net", module: "commons-net"
-        exclude group: "org.apache.commons", module: "commons-math3"
     }
     // UserGroupInformation (loaded by Hadoop FileSystem) needs hadoop-auth (PlatformName). Kerberos/ZooKeeper/Curator stay out.
     implementation("org.apache.hadoop:hadoop-auth:3.5.0") {
         exclude group: "org.slf4j"
+        exclude group: "ch.qos.reload4j"
+        exclude group: "log4j", module: "log4j"
         exclude group: "com.fasterxml.jackson.core"
         exclude group: "org.apache.kerby"
         exclude group: "org.apache.curator"
