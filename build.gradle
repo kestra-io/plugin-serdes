@@ -89,8 +89,7 @@ dependencies {
     implementation('com.fasterxml.jackson.dataformat:jackson-dataformat-ion') {
         exclude group: 'com.amazon.ion', module: 'ion-java'
     }
-    // Only Configuration/Path/FileSystem are needed by the Parquet tasks, so server-side transitives are excluded.
-    // SEC-2111: also drops jline (jline-remote-telnet CVE-2026-56740/56741), only used by the YARN CLI.
+    // Parquet tasks only need Configuration/Path/FileSystem, so server-side transitives are excluded.
     implementation("org.apache.hadoop:hadoop-common:3.5.0") {
         exclude group: "org.apache.hadoop", module: "hadoop-hdfs"
         exclude group: "org.apache.hadoop", module: "hadoop-hdfs-client"
@@ -138,11 +137,11 @@ dependencies {
         exclude group: "io.netty"
         exclude group: "dnsjava", module: "dnsjava"
     }
-    // parquet-hadoop reads/writes through org.apache.hadoop.mapreduce.lib.input.FileInputFormat. YARN/HDFS/Netty/Guice stay out.
-    // SEC-2111: jline 3.9.0 (jline-remote-telnet CVE-2026-56740/56741) comes via hadoop-yarn-client, only used by the YARN CLI.
+    // parquet-hadoop needs mapreduce FileInputFormat; YARN/HDFS/Netty/Guice stay out.
     implementation("org.apache.hadoop:hadoop-mapreduce-client-core:3.5.0") {
         exclude group: "org.slf4j"
         exclude group: "com.fasterxml.jackson.core"
+        // SEC-2111: jline 3.9.0 (jline-remote-telnet CVE-2026-56740/56741) comes via hadoop-yarn-client, only used by the YARN CLI.
         exclude group: "org.jline"
         exclude group: "org.apache.hadoop", module: "hadoop-yarn-client"
         exclude group: "org.apache.hadoop", module: "hadoop-yarn-common"
