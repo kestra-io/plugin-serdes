@@ -89,19 +89,70 @@ dependencies {
     implementation('com.fasterxml.jackson.dataformat:jackson-dataformat-ion') {
         exclude group: 'com.amazon.ion', module: 'ion-java'
     }
+    // Parquet tasks only need Configuration/Path/FileSystem, so server-side transitives are excluded.
     implementation("org.apache.hadoop:hadoop-common:3.5.0") {
+        exclude group: "org.apache.hadoop", module: "hadoop-hdfs"
+        exclude group: "org.apache.hadoop", module: "hadoop-hdfs-client"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-api"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-common"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-client"
+        exclude group: "org.apache.hadoop", module: "hadoop-mapreduce-client-core"
+        exclude group: "org.apache.hadoop", module: "hadoop-auth"
         exclude group: "org.slf4j"
         exclude group: "com.fasterxml.jackson.core"
+        exclude group: "ch.qos.reload4j", module: "reload4j"
+        exclude group: "log4j", module: "log4j"
+        exclude group: "org.eclipse.jetty"
+        exclude group: "com.sun.jersey"
+        exclude group: "org.glassfish.jersey"
+        exclude group: "org.glassfish.jersey.core"
+        exclude group: "org.glassfish.jersey.containers"
+        exclude group: "io.netty"
+        exclude group: "com.jcraft", module: "jsch"
+        exclude group: "org.apache.kerby"
+        exclude group: "org.apache.curator"
+        exclude group: "org.apache.zookeeper"
+        exclude group: "org.jline"
+        exclude group: "org.bouncycastle"
+        // Server-side/REST/XML-binding libraries only used by Hadoop daemons, not by Configuration or the Parquet file access.
+        exclude group: "org.glassfish.jersey.inject"
+        exclude group: "org.glassfish.hk2"
+        exclude group: "org.glassfish.jaxb"
+        exclude group: "jakarta.servlet.jsp"
+        exclude group: "jakarta.ws.rs"
+        exclude group: "commons-net", module: "commons-net"
     }
+    // UserGroupInformation (loaded by Hadoop FileSystem) needs hadoop-auth (PlatformName). Kerberos/ZooKeeper/Curator stay out.
     implementation("org.apache.hadoop:hadoop-auth:3.5.0") {
         exclude group: "org.slf4j"
+        exclude group: "ch.qos.reload4j"
+        exclude group: "log4j", module: "log4j"
         exclude group: "com.fasterxml.jackson.core"
+        exclude group: "org.apache.kerby"
+        exclude group: "org.apache.curator"
+        exclude group: "org.apache.zookeeper"
+        exclude group: "org.bouncycastle"
+        exclude group: "org.eclipse.jetty"
+        exclude group: "io.netty"
     }
+    // parquet-hadoop needs mapreduce FileInputFormat; YARN/HDFS/Netty/Guice stay out.
     implementation("org.apache.hadoop:hadoop-mapreduce-client-core:3.5.0") {
         exclude group: "org.slf4j"
         exclude group: "com.fasterxml.jackson.core"
         // SEC-2111: jline 3.9.0 (jline-remote-telnet CVE-2026-56740/56741) comes via hadoop-yarn-client, only used by the YARN CLI.
         exclude group: "org.jline"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-client"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-common"
+        exclude group: "org.apache.hadoop", module: "hadoop-yarn-api"
+        exclude group: "org.apache.hadoop", module: "hadoop-hdfs-client"
+        exclude group: "org.apache.hadoop", module: "hadoop-hdfs"
+        exclude group: "io.netty"
+        exclude group: "com.google.inject"
+        exclude group: "com.google.inject.extensions"
+        exclude group: "org.eclipse.jetty"
+        exclude group: "org.bouncycastle"
+        exclude group: "org.apache.zookeeper"
+        exclude group: "org.apache.curator"
     }
     implementation group: 'org.json', name: 'json', version: '20260814'
 
