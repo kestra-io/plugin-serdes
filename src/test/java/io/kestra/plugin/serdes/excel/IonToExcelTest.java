@@ -115,6 +115,7 @@ class IonToExcelTest {
         var from = new LinkedHashMap<String, String>();
         from.put("{{ inputs.title }}", "{{ inputs.payload }}");
         from.put("Stored", "{{ inputs.uri }}");
+        from.put("Ignored", null);
 
         var writer = IonToExcel.builder()
             .id(IonToExcelTest.class.getSimpleName())
@@ -132,6 +133,7 @@ class IonToExcelTest {
         try (var actual = new XSSFWorkbook(storageInterface.get(TenantService.MAIN_TENANT, null, excelOutput.getUri()))) {
             assertThat(actual.getSheet("{{ 7 + 7 }}").getRow(1).getCell(0).getStringCellValue(), is("{{ 7 * 7 }}"));
             assertThat(actual.getSheet("Stored").getRow(0).getCell(0).getStringCellValue(), is("flag_true"));
+            assertThat(actual.getSheet("Ignored"), is(nullValue()));
         }
     }
 
