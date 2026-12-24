@@ -7,6 +7,7 @@ import java.net.URI;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -89,6 +90,49 @@ class IonToExcelTest {
             .build();
 
         assertThrows(DateTimeException.class, () -> writer.run(TestsUtils.mockRunContext(runContextFactory, writer, ImmutableMap.of())));
+    }
+
+    @Test
+    void stringFromAndSheetsTitleAreRenderedOnlyOnce() throws Exception {
+        var writer = IonToExcel.builder()
+            .id(IonToExcelTest.class.getSimpleName())
+            .type(IonToExcel.class.getName())
+            .from("{{ inputs.payload }}")
+            .sheetsTitle(Property.ofExpression("{{ inputs.title }}"))
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of("title", "{{ 7 + 7 }}", "payload", "[{\"name\":\"{{ 7 * 7 }}\"}]");
+        var excelOutput = writer.run(TestsUtils.mockRunContext(runContextFactory, writer, inputs));
+
+        try (var actual = new XSSFWorkbook(storageInterface.get(TenantService.MAIN_TENANT, null, excelOutput.getUri()))) {
+            assertThat(actual.getSheet("{{ 7 + 7 }}").getRow(1).getCell(0).getStringCellValue(), is("{{ 7 * 7 }}"));
+        }
+    }
+
+    @Test
+    void mapFromIsRenderedOnlyOnce() throws Exception {
+        var inputUri = this.serdesUtils.resourceToStorageObject(SerdesUtils.resourceToFile("excel/boolean_and_null.ion"));
+        var from = new LinkedHashMap<String, String>();
+        from.put("{{ inputs.title }}", "{{ inputs.payload }}");
+        from.put("Stored", "{{ inputs.uri }}");
+
+        var writer = IonToExcel.builder()
+            .id(IonToExcelTest.class.getSimpleName())
+            .type(IonToExcel.class.getName())
+            .from(from)
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of(
+            "title", "{{ 7 + 7 }}",
+            "payload", "{\"name\":\"{{ 7 * 7 }}\"}",
+            "uri", inputUri.toString()
+        );
+        var excelOutput = writer.run(TestsUtils.mockRunContext(runContextFactory, writer, inputs));
+
+        try (var actual = new XSSFWorkbook(storageInterface.get(TenantService.MAIN_TENANT, null, excelOutput.getUri()))) {
+            assertThat(actual.getSheet("{{ 7 + 7 }}").getRow(1).getCell(0).getStringCellValue(), is("{{ 7 * 7 }}"));
+            assertThat(actual.getSheet("Stored").getRow(0).getCell(0).getStringCellValue(), is("flag_true"));
+        }
     }
 
     @Test
