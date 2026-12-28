@@ -32,8 +32,6 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import reactor.core.publisher.Flux;
 
-import static io.kestra.core.utils.Rethrow.throwFunction;
-
 @SuperBuilder
 @ToString
 @EqualsAndHashCode
@@ -139,9 +137,10 @@ public class ExcelToIon extends Task implements RunnableTask<ExcelToIon.Output> 
             List<Sheet> sheets = new ArrayList<>();
             workbook.sheetIterator().forEachRemaining(sheets::add);
 
-            List<String> includedSheetsTitle = ListUtils.emptyOnNull(runContext.render(this.sheetsTitle).asList(String.class))
+            // asList already renders the titles, but leaves the non-string items of an inline list as they are
+            List<String> includedSheetsTitle = ((List<?>) ListUtils.emptyOnNull(runContext.render(this.sheetsTitle).asList(String.class)))
                 .stream()
-                .map(throwFunction(runContext::render))
+                .map(title -> Objects.toString(title, null))
                 .toList();
 
             List<Sheet> selectedSheets = sheets.stream()

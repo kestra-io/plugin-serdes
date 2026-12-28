@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.net.URI;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -30,6 +31,7 @@ import jakarta.inject.Inject;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 @KestraTest
 class IonToExcelTest {
@@ -210,5 +212,50 @@ class IonToExcelTest {
             )
         );
         assertThat(actual, WorkbookMatcher.sameWorkbook(expected));
+    }
+
+    @Test
+    void stringFromAndSheetsTitleAreRenderedOnlyOnce() throws Exception {
+        var writer = IonToExcel.builder()
+            .id(IonToExcelTest.class.getSimpleName())
+            .type(IonToExcel.class.getName())
+            .from("{{ inputs.payload }}")
+            .sheetsTitle(Property.ofExpression("{{ inputs.title }}"))
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of("title", "{{ 7 + 7 }}", "payload", "[{\"name\":\"{{ 7 * 7 }}\"}]");
+        var excelOutput = writer.run(TestsUtils.mockRunContext(runContextFactory, writer, inputs));
+
+        try (var actual = new XSSFWorkbook(storageInterface.get(TenantService.MAIN_TENANT, null, excelOutput.getUri()))) {
+            assertThat(actual.getSheet("{{ 7 + 7 }}").getRow(1).getCell(0).getStringCellValue(), is("{{ 7 * 7 }}"));
+        }
+    }
+
+    @Test
+    void mapFromIsRenderedOnlyOnce() throws Exception {
+        var inputUri = this.serdesUtils.resourceToStorageObject(SerdesUtils.resourceToFile("excel/insurance_sample.ion"));
+        var from = new LinkedHashMap<String, String>();
+        from.put("{{ inputs.title }}", "{{ inputs.payload }}");
+        from.put("Stored", "{{ inputs.uri }}");
+        from.put("Ignored", null);
+
+        var writer = IonToExcel.builder()
+            .id(IonToExcelTest.class.getSimpleName())
+            .type(IonToExcel.class.getName())
+            .from(from)
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of(
+            "title", "{{ 7 + 7 }}",
+            "payload", "{\"name\":\"{{ 7 * 7 }}\"}",
+            "uri", inputUri.toString()
+        );
+        var excelOutput = writer.run(TestsUtils.mockRunContext(runContextFactory, writer, inputs));
+
+        try (var actual = new XSSFWorkbook(storageInterface.get(TenantService.MAIN_TENANT, null, excelOutput.getUri()))) {
+            assertThat(actual.getSheet("{{ 7 + 7 }}").getRow(1).getCell(0).getStringCellValue(), is("{{ 7 * 7 }}"));
+            assertThat(actual.getSheet("Stored").getRow(0).getCell(0).getStringCellValue(), is("policyID"));
+            assertThat(actual.getSheet("Ignored"), is(nullValue()));
+        }
     }
 }

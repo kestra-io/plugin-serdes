@@ -2,16 +2,20 @@ package io.kestra.plugin.serdes.excel;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.URI;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.io.CharStreams;
@@ -28,6 +32,7 @@ import jakarta.inject.Inject;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
 
 @KestraTest
 public class ExcelToIonTest {
@@ -178,5 +183,56 @@ public class ExcelToIonTest {
             assertThat(outWorkSheet3, containsString("policyID:\"333743\""));
             assertThat(outWorkSheet3, containsString("point_latitude:30.102261"));
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "[\"{{ inputs.title }}\"]", "{{ inputs.titles }}" })
+    void sheetsTitleIsRenderedOnlyOnce(String sheetsTitle) throws Exception {
+        var source = this.serdesUtils.resourceToStorageObject(createWorkbook("{{ 7 + 7 }}", "14"));
+
+        var reader = ExcelToIon.builder()
+            .id(ExcelToIonTest.class.getSimpleName())
+            .type(ExcelToIon.class.getName())
+            .from(Property.ofValue(source.toString()))
+            .sheetsTitle(Property.ofExpression(sheetsTitle))
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of("title", "{{ 7 + 7 }}", "titles", List.of("{{ 7 + 7 }}"));
+        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, inputs));
+
+        assertThat(ionOutput.getUris().keySet(), is(Set.of("{{ 7 + 7 }}")));
+    }
+
+    @Test
+    void sheetsTitleAcceptsNonStringItems() throws Exception {
+        var source = this.serdesUtils.resourceToStorageObject(createWorkbook("2024", "2025"));
+
+        var reader = ExcelToIon.builder()
+            .id(ExcelToIonTest.class.getSimpleName())
+            .type(ExcelToIon.class.getName())
+            .from(Property.ofValue(source.toString()))
+            .sheetsTitle(Property.ofExpression("[2024, \"{{ inputs.title }}\"]"))
+            .build();
+
+        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, ImmutableMap.of("title", "unknown")));
+
+        assertThat(ionOutput.getUris().keySet(), is(Set.of("2024")));
+    }
+
+    private static File createWorkbook(String... sheetNames) throws IOException {
+        var file = File.createTempFile("excel_sheet_names_", ".xlsx");
+        file.deleteOnExit();
+        try (var workbook = new XSSFWorkbook()) {
+            for (var sheetName : sheetNames) {
+                var sheet = workbook.createSheet(sheetName);
+                sheet.createRow(0).createCell(0).setCellValue("name");
+                sheet.createRow(1).createCell(0).setCellValue("alice");
+            }
+
+            try (var out = new FileOutputStream(file)) {
+                workbook.write(out);
+            }
+        }
+        return file;
     }
 }
