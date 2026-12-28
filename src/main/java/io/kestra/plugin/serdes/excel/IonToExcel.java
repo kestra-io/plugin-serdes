@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -160,7 +161,7 @@ public class IonToExcel extends AbstractTextWriter implements RunnableTask<IonTo
             try (SXSSFWorkbook workbook = new SXSSFWorkbook(1)) {
                 File tempFile = runContext.workingDir().createTempFile(".xlsx").toFile();
 
-                lineCount = writeQuery(runContext, runContext.render(sheetsTitle).as(String.class).orElseThrow(), runContext.render(fromStr), tempFile, workbook);
+                lineCount = writeQuery(runContext, runContext.render(sheetsTitle).as(String.class).orElseThrow(), fromStr, tempFile, workbook);
 
                 return Output.builder()
                     .uri(runContext.storage().putFile(tempFile))
@@ -171,7 +172,15 @@ public class IonToExcel extends AbstractTextWriter implements RunnableTask<IonTo
             try (SXSSFWorkbook workbook = new SXSSFWorkbook(1)) {
                 File tempFile = runContext.workingDir().createTempFile(".xlsx").toFile();
 
-                lineCount = runContext.renderMap((Map<String, String>) fromMap).entrySet()
+                // only the titles are rendered here, each source is rendered by Data when it is read
+                var sources = new LinkedHashMap<String, String>();
+                for (var entry : ((Map<String, String>) fromMap).entrySet()) {
+                    if (entry.getValue() != null) {
+                        sources.put(runContext.render(entry.getKey()), entry.getValue());
+                    }
+                }
+
+                lineCount = sources.entrySet()
                     .stream()
                     .map(throwFunction(entry -> writeQuery(runContext, entry.getKey(), entry.getValue(), tempFile, workbook)))
                     .mapToLong(Long::longValue)

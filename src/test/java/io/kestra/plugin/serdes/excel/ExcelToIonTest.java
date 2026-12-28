@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -28,6 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.amazon.ion.system.IonSystemBuilder;
 import com.google.common.collect.ImmutableMap;
@@ -238,6 +240,57 @@ public class ExcelToIonTest {
         assertThat(out, not(containsString("birthDate:null")));
         // a date-formatted formula cell must honour dateTimeRender exactly like the plain date cell it mirrors
         assertThat(fieldValue(out, "birthDateFormula"), is(fieldValue(out, "birthDate")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "[\"{{ inputs.title }}\"]", "{{ inputs.titles }}" })
+    void sheetsTitleIsRenderedOnlyOnce(String sheetsTitle) throws Exception {
+        var source = this.serdesUtils.resourceToStorageObject(createWorkbook("{{ 7 + 7 }}", "14"));
+
+        var reader = ExcelToIon.builder()
+            .id(ExcelToIonTest.class.getSimpleName())
+            .type(ExcelToIon.class.getName())
+            .from(Property.ofValue(source.toString()))
+            .sheetsTitle(Property.ofExpression(sheetsTitle))
+            .build();
+
+        var inputs = ImmutableMap.<String, Object> of("title", "{{ 7 + 7 }}", "titles", List.of("{{ 7 + 7 }}"));
+        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, inputs));
+
+        assertThat(ionOutput.getUris().keySet(), is(Set.of("{{ 7 + 7 }}")));
+    }
+
+    @Test
+    void sheetsTitleAcceptsNonStringItems() throws Exception {
+        var source = this.serdesUtils.resourceToStorageObject(createWorkbook("2024", "2025"));
+
+        var reader = ExcelToIon.builder()
+            .id(ExcelToIonTest.class.getSimpleName())
+            .type(ExcelToIon.class.getName())
+            .from(Property.ofValue(source.toString()))
+            .sheetsTitle(Property.ofExpression("[2024, \"{{ inputs.title }}\"]"))
+            .build();
+
+        var ionOutput = reader.run(TestsUtils.mockRunContext(runContextFactory, reader, ImmutableMap.of("title", "unknown")));
+
+        assertThat(ionOutput.getUris().keySet(), is(Set.of("2024")));
+    }
+
+    private static File createWorkbook(String... sheetNames) throws IOException {
+        var file = File.createTempFile("excel_sheet_names_", ".xlsx");
+        file.deleteOnExit();
+        try (var workbook = new XSSFWorkbook()) {
+            for (var sheetName : sheetNames) {
+                var sheet = workbook.createSheet(sheetName);
+                sheet.createRow(0).createCell(0).setCellValue("name");
+                sheet.createRow(1).createCell(0).setCellValue("alice");
+            }
+
+            try (var out = new FileOutputStream(file)) {
+                workbook.write(out);
+            }
+        }
+        return file;
     }
 
     // creates an in-memory workbook mixing text, numeric, date, boolean and date-formatted formula cells,
